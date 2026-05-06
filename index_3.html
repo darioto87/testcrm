@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Giardinipuliti CRM - Gestionale</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700&family=Open+Sans:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- React & Babel CDN -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+      body {
+        font-family: "Open Sans", sans-serif;
+      }
+      h1,
+      h2,
+      h3,
+      h4,
+      .font-montserrat {
+        font-family: "Montserrat", sans-serif;
+      }
+
+      /* Custom scrollbar per un look premium */
+      ::-webkit-scrollbar {
+        width: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #f1f1f1;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #3e764e;
+        border-radius: 10px;
+      }
+
+      #loader {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f5efe3;
+        z-index: 100;
+        transition: opacity 0.5s ease;
+      }
+
+      .animate-in {
+        animation: fadeIn 0.3s ease-out forwards;
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .modal-overlay {
+        background-color: rgba(0, 0, 0, 0.5);
+        backdrop-filter: blur(4px);
+      }
+    </style>
+
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              darkGreen: "#3E764E",
+              lightGreen: "#A3D9A2",
+              cream: "#F5EFE3",
+              grey: "#695A5A",
+            },
+          },
+        },
+      };
+    </script>
+  </head>
+  <body class="bg-[#F5EFE3] text-[#695A5A]">
+    <div id="loader">
+      <div class="text-center">
+        <div
+          class="w-12 h-12 border-4 border-[#3E764E] border-t-transparent rounded-full animate-spin mx-auto mb-4"
+        ></div>
+        <p class="font-bold text-[#3E764E]">Caricamento CRM...</p>
+      </div>
+    </div>
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useState, useEffect } = React;
+
+      // Componente Helper per le Icone Lucide
+      const Icon = ({ name, size = 20, className = "" }) => {
+        useEffect(() => {
+          if (window.lucide) window.lucide.createIcons();
+        }, [name]);
+        return (
+          <i
+            data-lucide={name}
+            className={className}
+            style={{ width: size, height: size, display: "inline-block" }}
+          ></i>
+        );
+      };
+
+      const App = () => {
+        const [activeTab, setActiveTab] = useState("dashboard");
+        const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+        const [isModalOpen, setIsModalOpen] = useState(false);
+
+        // Mock Data Iniziale
+        const [customers, setCustomers] = useState([
+          {
+            id: 1,
+            name: "Famiglia Bianchi",
+            type: "Privato",
+            location: "Lugano",
+            status: "Attivo",
+            subscription: "Stagionale",
+          },
+          {
+            id: 2,
+            name: "Studio Legale Rossi",
+            type: "Azienda",
+            location: "Locarno",
+            status: "Attivo",
+            subscription: "Singolo",
+          },
+          {
+            id: 3,
+            name: "Villa Serene (Prop. Estero)",
+            type: "Seconda Casa",
+            location: "Ascona",
+            status: "Pausa",
+            subscription: "Stagionale",
+          },
+          {
+            id: 4,
+            name: "Condominio Verde",
+            type: "Azienda",
+            location: "Bellinzona",
+            status: "Attivo",
+            subscription: "Stagionale",
+          },
+        ]);
+
+        const [interventions] = useState([
+          {
+            id: 101,
+            customer: "Famiglia Bianchi",
+            task: "Taglio Erba",
+            date: "2023-11-20",
+            status: "Completato",
+            value: 150,
+          },
+          {
+            id: 102,
+            customer: "Studio Legale Rossi",
+            task: "Potatura Siepi",
+            date: "2023-11-22",
+            status: "In Corso",
+            value: 450,
+          },
+          {
+            id: 103,
+            customer: "Villa Serene",
+            task: "Pulizia Autunnale",
+            date: "2023-11-25",
+            status: "In attesa",
+            value: 300,
+          },
+        ]);
+
+        // Form State per nuovo cliente
+        const [newCustomer, setNewCustomer] = useState({
+          name: "",
+          type: "Privato",
+          location: "",
+          subscription: "Singolo",
+        });
+
+        useEffect(() => {
+          const loader = document.getElementById("loader");
+          if (loader) {
+            loader.style.opacity = "0";
+            setTimeout(() => loader.remove(), 500);
+          }
+          if (window.lucide) window.lucide.createIcons();
+        }, []);
+
+        const handleAddCustomer = (e) => {
+          e.preventDefault();
+          const customerToAdd = {
+            ...newCustomer,
+            id: Date.now(),
+            status: "Attivo",
+          };
+          setCustomers([customerToAdd, ...customers]);
+          setIsModalOpen(false);
+          setNewCustomer({
+            name: "",
+            type: "Privato",
+            location: "",
+            subscription: "Singolo",
+          });
+        };
+
+        const SidebarItem = ({ id, icon, label }) => (
+          <button
+            onClick={() => setActiveTab(id)}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
+              activeTab === id
+                ? "bg-white/10 text-white shadow-lg"
+                : "text-white/60 hover:bg-white/5 hover:text-white"
+            }`}
+          >
+            <Icon name={icon} size={20} />
+            <span className={`${!isSidebarOpen && "hidden"} font-medium`}>
+              {label}
+            </span>
+          </button>
+        );
+
+        return (
+          <div className="flex h-screen overflow-hidden">
+            {/* Sidebar */}
+            <aside
+              className={`relative transition-all duration-300 bg-[#3E764E] ${isSidebarOpen ? "w-64" : "w-20"} p-4 flex flex-col gap-8 shadow-2xl z-20`}
+            >
+              <div className="flex items-center gap-3 px-2">
+                <div className="bg-white p-1.5 rounded-lg shrink-0">
+                  <Icon name="sprout" className="text-[#3E764E]" size={24} />
+                </div>
+                {isSidebarOpen && (
+                  <span className="text-white font-montserrat font-bold text-xl tracking-tighter">
+                    GP CRM
+                  </span>
+                )}
+              </div>
+
+              <nav className="flex flex-col gap-2 flex-grow">
+                <SidebarItem
+                  id="dashboard"
+                  icon="layout-dashboard"
+                  label="Dashboard"
+                />
+                <SidebarItem id="customers" icon="users" label="Clienti" />
+                <SidebarItem
+                  id="interventions"
+                  icon="sprout"
+                  label="Interventi"
+                />
+                <SidebarItem id="financial" icon="wallet" label="Finanze" />
+                <SidebarItem
+                  id="chatbot"
+                  icon="message-square"
+                  label="AI Chatbot"
+                />
+              </nav>
+
+              <div className="pt-4 border-t border-white/10">
+                <SidebarItem
+                  id="settings"
+                  icon="settings"
+                  label="Impostazioni"
+                />
+                <button
+                  onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                  className="w-full mt-4 flex justify-center text-white/40 hover:text-white"
+                >
+                  <Icon name={isSidebarOpen ? "x" : "menu"} size={20} />
+                </button>
+              </div>
+            </aside>
+
+            {/* Main Content */}
+            <main className="flex-grow overflow-y-auto p-4 md:p-8">
+              <header className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+                <div>
+                  <h1 className="text-3xl font-montserrat font-bold text-[#3E764E]">
+                    {activeTab === "dashboard" && "Bentornato, Team GP"}
+                    {activeTab === "customers" && "Gestione Clienti"}
+                    {activeTab === "interventions" && "Log Interventi"}
+                    {activeTab === "financial" && "Resoconto Finanziario"}
+                    {activeTab === "chatbot" && "Monitoraggio AI Chatbot"}
+                  </h1>
+                  <p className="text-gray-500 capitalize">
+                    {new Date().toLocaleDateString("it-IT", {
+                      weekday: "long",
+                      day: "numeric",
+                      month: "long",
+                    })}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-4 w-full md:w-auto">
+                  <div className="flex items-center bg-white rounded-full px-4 py-2 shadow-sm border border-gray-100 flex-grow">
+                    <Icon
+                      name="search"
+                      size={18}
+                      className="text-gray-400 mr-2"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Cerca..."
+                      className="outline-none text-sm bg-transparent w-full"
+                    />
+                  </div>
+                  <button
+                    onClick={() => setIsModalOpen(true)}
+                    className="bg-[#3E764E] text-white p-2 md:px-4 md:py-2 rounded-full flex items-center gap-2 hover:brightness-110 shadow-lg active:scale-95 transition-all"
+                  >
+                    <Icon name="plus" size={20} />{" "}
+                    <span className="hidden md:inline">Nuovo Cliente</span>
+                  </button>
+                </div>
+              </header>
+
+              {activeTab === "dashboard" && (
+                <div className="space-y-8 animate-in">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    {[
+                      {
+                        label: "Fatturato Mese",
+                        val: "CHF 12.450",
+                        icon: "trending-up",
+                        col: "#3E764E",
+                      },
+                      {
+                        label: "Clienti Totali",
+                        val: customers.length,
+                        icon: "users",
+                        col: "#A3D9A2",
+                      },
+                      {
+                        label: "Interventi Pendenti",
+                        val: "8",
+                        icon: "clock",
+                        col: "#FBBF24",
+                      },
+                      {
+                        label: "Soddisfazione",
+                        val: "98%",
+                        icon: "check-circle-2",
+                        col: "#10B981",
+                      },
+                    ].map((stat, i) => (
+                      <div
+                        key={i}
+                        className="bg-white p-6 rounded-[2rem] shadow-sm border border-gray-100 flex items-center gap-4"
+                      >
+                        <div
+                          className="p-3 rounded-2xl"
+                          style={{
+                            backgroundColor: stat.col + "20",
+                            color: stat.col,
+                          }}
+                        >
+                          <Icon name={stat.icon} size={24} />
+                        </div>
+                        <div>
+                          <p className="text-sm text-gray-400 font-semibold uppercase">
+                            {stat.label}
+                          </p>
+                          <p className="text-2xl font-bold">{stat.val}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <div className="lg:col-span-2 bg-white rounded-[2rem] shadow-sm border border-gray-100 overflow-hidden">
+                      <div className="p-6 border-b border-gray-50 flex justify-between items-center">
+                        <h3 className="font-bold text-lg">Ultimi Interventi</h3>
+                        <button className="text-[#3E764E] text-sm font-bold flex items-center gap-1">
+                          Vedi tutti <Icon name="chevron-right" size={16} />
+                        </button>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left">
+                          <thead className="bg-gray-50 text-gray-400 text-xs uppercase">
+                            <tr>
+                              <th className="px-6 py-4">Cliente</th>
+                              <th className="px-6 py-4">Servizio</th>
+                              <th className="px-6 py-4">Status</th>
+                              <th className="px-6 py-4 text-right">Valore</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-gray-50">
+                            {interventions.map((item) => (
+                              <tr
+                                key={item.id}
+                                className="hover:bg-gray-50 transition-colors"
+                              >
+                                <td className="px-6 py-4 font-semibold">
+                                  {item.customer}
+                                </td>
+                                <td className="px-6 py-4">{item.task}</td>
+                                <td className="px-6 py-4">
+                                  <span
+                                    className={`px-3 py-1 rounded-full text-xs font-bold ${
+                                      item.status === "Completato"
+                                        ? "bg-green-100 text-green-700"
+                                        : item.status === "In Corso"
+                                          ? "bg-blue-100 text-blue-700"
+                                          : "bg-yellow-100 text-yellow-700"
+                                    }`}
+                                  >
+                                    {item.status}
+                                  </span>
+                                </td>
+                                <td className="px-6 py-4 text-right font-bold">
+                                  CHF {item.value}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    <div className="bg-white rounded-[2rem] shadow-sm border border-gray-100 p-6">
+                      <h3 className="font-bold text-lg mb-6">
+                        Social Content Plan
+                      </h3>
+                      <div className="space-y-6">
+                        {[
+                          {
+                            title: "Prima/Dopo Potatura",
+                            platform: "Instagram",
+                            date: "Domani",
+                            icon: "instagram",
+                          },
+                          {
+                            title: "Tips: Cura del prato",
+                            platform: "LinkedIn",
+                            date: "In attesa",
+                            icon: "linkedin",
+                          },
+                          {
+                            title: "Newsletter Stagionale",
+                            platform: "Email",
+                            date: "Dicembre",
+                            icon: "file-text",
+                          },
+                        ].map((task, i) => (
+                          <div
+                            key={i}
+                            className="flex items-start gap-4 p-4 rounded-2xl bg-gray-50"
+                          >
+                            <div className="bg-white p-2 rounded-xl shadow-sm text-[#3E764E]">
+                              <Icon name={task.icon} size={20} />
+                            </div>
+                            <div className="flex-grow">
+                              <p className="font-bold text-sm">{task.title}</p>
+                              <p className="text-xs text-gray-400">
+                                {task.platform} • {task.date}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === "customers" && (
+                <div className="bg-white rounded-[2.5rem] shadow-sm border border-gray-100 overflow-hidden animate-in">
+                  <div className="p-6 border-b border-gray-50 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 text-sm">
+                    <div className="flex items-center gap-2">
+                      <Icon name="filter" size={18} className="text-gray-400" />
+                      <span className="font-bold text-gray-500">Filtra:</span>
+                      <select className="bg-gray-100 px-3 py-1.5 rounded-full outline-none font-bold">
+                        <option>Tutti</option>
+                        <option>Privati</option>
+                        <option>Aziende</option>
+                        <option>Seconda Casa</option>
+                      </select>
+                    </div>
+                    <p className="text-gray-400 font-semibold">
+                      {customers.length} clienti registrati
+                    </p>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left">
+                      <thead className="bg-gray-50 text-gray-400 text-xs uppercase">
+                        <tr>
+                          <th className="px-8 py-4">Cliente</th>
+                          <th className="px-8 py-4">Categoria</th>
+                          <th className="px-8 py-4">Località</th>
+                          <th className="px-8 py-4">Abbonamento</th>
+                          <th className="px-8 py-4">Azioni</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-50">
+                        {customers.map((c) => (
+                          <tr
+                            key={c.id}
+                            className="hover:bg-gray-50 transition-colors group"
+                          >
+                            <td className="px-8 py-5">
+                              <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-full bg-[#F5EFE3] flex items-center justify-center font-bold text-[#3E764E] uppercase">
+                                  {c.name[0]}
+                                </div>
+                                <span className="font-bold">{c.name}</span>
+                              </div>
+                            </td>
+                            <td className="px-8 py-5">
+                              <span
+                                className={`px-3 py-1 rounded-full text-xs font-bold ${
+                                  c.type === "Privato"
+                                    ? "bg-blue-50 text-blue-600"
+                                    : c.type === "Azienda"
+                                      ? "bg-orange-50 text-orange-600"
+                                      : "bg-purple-50 text-purple-600"
+                                }`}
+                              >
+                                {c.type}
+                              </span>
+                            </td>
+                            <td className="px-8 py-5 opacity-70 font-medium">
+                              {c.location}
+                            </td>
+                            <td className="px-8 py-5 font-semibold text-sm">
+                              {c.subscription}
+                            </td>
+                            <td className="px-8 py-5 text-right">
+                              <button className="text-[#3E764E] p-2 hover:bg-white rounded-lg transition-all opacity-0 group-hover:opacity-100 shadow-sm">
+                                <Icon name="chevron-right" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === "chatbot" && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 animate-in">
+                  <div className="bg-white rounded-[2.5rem] p-8 shadow-sm border border-gray-100">
+                    <div className="flex items-center gap-4 mb-8">
+                      <div className="p-4 bg-[#3E764E10] rounded-2xl text-[#3E764E]">
+                        <Icon name="message-square" size={32} />
+                      </div>
+                      <div>
+                        <h2 className="text-2xl font-bold">Stato AI</h2>
+                        <p className="text-green-500 font-bold flex items-center gap-1 text-sm">
+                          <Icon name="check-circle-2" size={16} /> Online
+                        </p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="p-6 border border-gray-50 rounded-2xl text-center">
+                        <p className="text-3xl font-bold">42</p>
+                        <p className="text-xs text-gray-400 font-bold uppercase">
+                          Preventivi
+                        </p>
+                      </div>
+                      <div className="p-6 border border-gray-50 rounded-2xl text-center">
+                        <p className="text-3xl font-bold">15%</p>
+                        <p className="text-xs text-gray-400 font-bold uppercase">
+                          Conversione
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="bg-white rounded-[2.5rem] p-8 shadow-sm border border-gray-100">
+                    <h3 className="font-bold text-lg mb-6 flex items-center gap-2">
+                      <Icon name="alert-circle" className="text-amber-500" />{" "}
+                      Richieste Recenti
+                    </h3>
+                    <div className="space-y-4">
+                      <div className="p-4 bg-gray-50 rounded-xl italic text-sm">
+                        "Quanto costa potare una siepe?" - 2m fa
+                      </div>
+                      <div className="p-4 bg-gray-50 rounded-xl italic text-sm">
+                        "Avete disponibilità domani?" - 15m fa
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {["financial", "settings", "interventions"].includes(activeTab) &&
+                activeTab !== "interventions" && (
+                  <div className="flex flex-col items-center justify-center py-20 text-center animate-in">
+                    <div className="p-10 bg-white rounded-full shadow-lg mb-8 text-[#3E764E]">
+                      <Icon name="alert-circle" size={64} />
+                    </div>
+                    <h2 className="text-2xl font-bold mb-2">
+                      Modulo in costruzione
+                    </h2>
+                    <p className="text-gray-400 max-w-sm mx-auto">
+                      Questa sezione è in fase di sviluppo per ottimizzare il
+                      tuo business.
+                    </p>
+                  </div>
+                )}
+            </main>
+
+            {/* Modal per Nuovo Cliente */}
+            {isModalOpen && (
+              <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 modal-overlay animate-in">
+                <div className="bg-white w-full max-w-md rounded-[2.5rem] shadow-2xl overflow-hidden">
+                  <div className="p-8">
+                    <div className="flex justify-between items-center mb-6">
+                      <h2 className="text-2xl font-montserrat font-bold text-[#3E764E]">
+                        Nuovo Cliente
+                      </h2>
+                      <button
+                        onClick={() => setIsModalOpen(false)}
+                        className="p-2 hover:bg-gray-100 rounded-full"
+                      >
+                        <Icon name="x" size={24} />
+                      </button>
+                    </div>
+
+                    <form onSubmit={handleAddCustomer} className="space-y-5">
+                      <div>
+                        <label className="block text-xs font-bold uppercase text-gray-400 mb-2">
+                          Nome o Ragione Sociale
+                        </label>
+                        <input
+                          required
+                          type="text"
+                          className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 outline-none focus:border-[#3E764E] transition-all"
+                          placeholder="Es: Famiglia Rossi"
+                          value={newCustomer.name}
+                          onChange={(e) =>
+                            setNewCustomer({
+                              ...newCustomer,
+                              name: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-xs font-bold uppercase text-gray-400 mb-2">
+                            Tipologia
+                          </label>
+                          <select
+                            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 outline-none focus:border-[#3E764E] transition-all"
+                            value={newCustomer.type}
+                            onChange={(e) =>
+                              setNewCustomer({
+                                ...newCustomer,
+                                type: e.target.value,
+                              })
+                            }
+                          >
+                            <option>Privato</option>
+                            <option>Azienda</option>
+                            <option>Seconda Casa</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold uppercase text-gray-400 mb-2">
+                            Abbonamento
+                          </label>
+                          <select
+                            className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 outline-none focus:border-[#3E764E] transition-all"
+                            value={newCustomer.subscription}
+                            onChange={(e) =>
+                              setNewCustomer({
+                                ...newCustomer,
+                                subscription: e.target.value,
+                              })
+                            }
+                          >
+                            <option>Singolo</option>
+                            <option>Stagionale</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold uppercase text-gray-400 mb-2">
+                          Località (Ticino)
+                        </label>
+                        <input
+                          required
+                          type="text"
+                          className="w-full bg-gray-50 border border-gray-100 rounded-2xl px-4 py-3 outline-none focus:border-[#3E764E] transition-all"
+                          placeholder="Es: Lugano"
+                          value={newCustomer.location}
+                          onChange={(e) =>
+                            setNewCustomer({
+                              ...newCustomer,
+                              location: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        className="w-full bg-[#3E764E] text-white font-bold py-4 rounded-2xl shadow-lg hover:brightness-110 active:scale-95 transition-all mt-4"
+                      >
+                        Salva Cliente
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      };
+
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(<App />);
+    </script>
+  </body>
+</html>
